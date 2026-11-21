@@ -1,13 +1,12 @@
 import { site } from '../data/site'
-import { useReveal } from '../hooks/useReveal'
 
 export default function Hero() {
-  const { ref, visible } = useReveal<HTMLDivElement>()
-
+  // 首屏不用 JS 驱动的揭示动画：它必须立刻可见，
+  // 入场效果交给 CSS animation（不依赖脚本，任何情况下都会自己跑完）。
   return (
     <section className="section hero" id="top">
       <div className="shell">
-        <div ref={ref} className={`reveal${visible ? ' is-visible' : ''}`}>
+        <div className="hero__reveal">
           <p className="eyebrow">
             <span className="dot" aria-hidden="true" />
             {site.location} · 接受合作
