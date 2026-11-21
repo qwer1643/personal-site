@@ -37,7 +37,10 @@ jobs:
         env:
           BASE_PATH: /${{ github.event.repository.name }}/
 
+      # enablement: true —— 首次运行时自动打开本仓库的 Pages（否则需手动去设置里点）
       - uses: actions/configure-pages@v5
+        with:
+          enablement: true
 
       - uses: actions/upload-pages-artifact@v3
         with:
