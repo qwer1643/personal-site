@@ -3,22 +3,19 @@ import { survey } from './data/survey'
 
 type Phase = 'choose' | 'searching' | 'found'
 
+/** 空值渲染成一条横线占位，等你去 survey.ts 里填 */
+function Value({ text }: { text: string }) {
+  if (text) return <>{text}</>
+  return <span className="blank" aria-label="待填写" />
+}
+
 export default function App() {
   const [name, setName] = useState<string | null>(null)
   const [phase, setPhase] = useState<Phase>('choose')
-  const [masked, setMasked] = useState(false)
 
-  // 查找中 → 5 秒后出结果
   useEffect(() => {
     if (phase !== 'searching') return
     const t = window.setTimeout(() => setPhase('found'), survey.searchMs)
-    return () => window.clearTimeout(t)
-  }, [phase])
-
-  // 结果页先"逐行加载"，再打码
-  useEffect(() => {
-    if (phase !== 'found') return
-    const t = window.setTimeout(() => setMasked(true), survey.revealMs)
     return () => window.clearTimeout(t)
   }, [phase])
 
@@ -93,43 +90,41 @@ export default function App() {
           已查找出<strong>{name}</strong>的信息
         </h1>
 
-        <dl className={`profile${masked ? ' is-masked' : ''}`}>
+        <dl className="profile">
           <div className="profile__row">
             <dt>名字</dt>
             <dd>{name}</dd>
           </div>
           <div className="profile__row">
             <dt>身高</dt>
-            <dd>{survey.profile.height}</dd>
+            <dd>
+              <Value text={survey.profile.height} />
+            </dd>
           </div>
           <div className="profile__row">
             <dt>所在地址</dt>
-            <dd>{masked ? <mark>已打码</mark> : <span className="skeleton" />}</dd>
+            <dd>
+              <Value text={survey.profile.address} />
+            </dd>
           </div>
           <div className="profile__row">
             <dt>所在班级</dt>
-            <dd>{masked ? <mark>已打码</mark> : <span className="skeleton" />}</dd>
+            <dd>
+              <Value text={survey.profile.className} />
+            </dd>
           </div>
           <div className="profile__row">
             <dt>快手号</dt>
-            <dd>{masked ? <mark>已打码</mark> : <span className="skeleton" />}</dd>
+            <dd>
+              <Value text={survey.profile.kuaishou} />
+            </dd>
           </div>
         </dl>
-
-        {masked && (
-          <div className="alert" role="status">
-            <strong>查询被拦截</strong>
-            <span>
-              该结果包含住址、学校班级与社交账号，涉及个人隐私，已自动打码。
-            </span>
-          </div>
-        )}
 
         <button
           className="btn btn--ghost"
           type="button"
           onClick={() => {
-            setMasked(false)
             setName(null)
             setPhase('choose')
           }}
