@@ -11,11 +11,15 @@ const root = process.cwd()
 const dist = join(root, 'dist')
 let html = readFileSync(join(dist, 'index.html'), 'utf8')
 
+// 资源路径可能带 base 前缀（GitHub Pages 子路径部署时是 /<repo>/assets/…），
+// 统一裁到 assets/ 开头，再按 dist 目录去读
+const toLocal = (p) => join(dist, 'assets/' + p.replace(/^.*?\/assets\//, ''))
+
 // 内联样式
 html = html.replace(
   /<link[^>]+rel="stylesheet"[^>]*href="([^"]+)"[^>]*>/g,
   (_m, href) => {
-    const css = readFileSync(join(dist, href), 'utf8')
+    const css = readFileSync(toLocal(href), 'utf8')
     return `<style>${css}</style>`
   },
 )
@@ -24,7 +28,7 @@ html = html.replace(
 html = html.replace(
   /<script[^>]*src="([^"]+)"[^>]*><\/script>/g,
   (_m, src) => {
-    const js = readFileSync(join(dist, src), 'utf8')
+    const js = readFileSync(toLocal(src), 'utf8')
     return `<script type="module">${js}</script>`
   },
 )
