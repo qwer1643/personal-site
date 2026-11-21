@@ -13,5 +13,5 @@ export const survey = {
   // 提交按钮上的字
   submitText: '提交',
   // 提交后的那句感谢语
-  thanks: '已记录，谢谢。',
+  thanks: '谢谢参与。',
 }
