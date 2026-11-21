@@ -32,7 +32,14 @@ export function useReveal<T extends HTMLElement>() {
     )
 
     io.observe(node)
-    return () => io.disconnect()
+
+    // 保险丝：观察器因任何原因没回调（老内核、异常布局），1.5s 后强制显示
+    const fallback = window.setTimeout(() => setVisible(true), 1500)
+
+    return () => {
+      io.disconnect()
+      window.clearTimeout(fallback)
+    }
   }, [])
 
   return { ref, visible }

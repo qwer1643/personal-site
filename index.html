@@ -29,6 +29,18 @@
       /* 首屏防闪白：脚本加载前先铺底色 */
       html { background: #0a0b0f; }
     </style>
+    <script>
+      // 渐进增强：只有确认支持 IntersectionObserver 且允许动效时，才启用"先隐藏再揭示"。
+      // 脚本没跑 / 跑挂了 / 用户关了动效 —— 页面内容始终可见，不会出现白屏。
+      try {
+        if (
+          'IntersectionObserver' in window &&
+          !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+        ) {
+          document.documentElement.dataset.reveal = 'on'
+        }
+      } catch (e) {}
+    </script>
   </head>
   <body>
     <div id="root"></div>

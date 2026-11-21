@@ -309,15 +309,19 @@ button {
 }
 
 /* ───────────────────────── reveal ───────────────────────── */
+/* 只在 index.html 的探测脚本确认可用时才隐藏元素（渐进增强） */
 .reveal {
-  opacity: 0;
-  transform: translateY(18px);
   transition:
     opacity 0.75s var(--ease),
     transform 0.75s var(--ease);
 }
 
-.reveal.is-visible {
+html[data-reveal='on'] .reveal {
+  opacity: 0;
+  transform: translateY(18px);
+}
+
+html[data-reveal='on'] .reveal.is-visible {
   opacity: 1;
   transform: none;
 }
