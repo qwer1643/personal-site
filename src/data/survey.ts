@@ -13,9 +13,9 @@ export const survey = {
   // ── 结果页字段 ──
   // 冒号后面留空，你自己在引号里填；不填就显示成一条空的横线。
   profile: {
-    height: '', // 例：'161cm'
-    address: '',
-    className: '',
-    kuaishou: '',
+    height: '161cm', // 例：'161cm'
+    address:'云南省临沧市凤庆县雪山镇王家寨村大浪坝小组',
+    className: '凤庆县雪山中学253班',
+    kuaishou: '5810805227',
   },
 }
