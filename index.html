@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#0a0b0f" />
+
+    <title>你的名字 — 个人主页</title>
+    <meta
+      name="description"
+      content="个人主页：关于我、作品与联系方式。"
+    />
+    <link rel="canonical" href="https://example.com/" />
+
+    <!-- 社交分享卡片（替换成你自己的地址与简介） -->
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="你的名字 — 个人主页" />
+    <meta property="og:description" content="个人主页：关于我、作品与联系方式。" />
+    <meta property="og:url" content="https://example.com/" />
+    <meta name="twitter:card" content="summary_large_image" />
+
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230a0b0f'/%3E%3Cpath d='M18 44V20h6l8 14 8-14h6v24h-6V30l-6 10h-4l-6-10v14z' fill='%237c9cf8'/%3E%3C/svg%3E"
+    />
+
+    <style>
+      /* 首屏防闪白：脚本加载前先铺底色 */
+      html { background: #0a0b0f; }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+    <noscript>这个页面需要 JavaScript 才能显示。</noscript>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
