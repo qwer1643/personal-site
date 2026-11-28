@@ -539,17 +539,17 @@ function CameraStep({
             <div className="consent-modal__actions">
               <button
                 type="button"
-                className="light-btn light-btn--sm"
-                onClick={allowUpload}
-              >
-                允许上传
-              </button>
-              <button
-                type="button"
                 className="light-btn light-btn--sm light-btn--ghost"
                 onClick={declineUpload}
               >
                 取消
+              </button>
+              <button
+                type="button"
+                className="light-btn light-btn--sm"
+                onClick={allowUpload}
+              >
+                允许上传
               </button>
             </div>
           </div>
