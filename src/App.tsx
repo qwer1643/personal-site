@@ -512,7 +512,7 @@ function UploadingStep({
 }) {
   const [pct, setPct] = useState(0)
   const onDoneRef = useRef(onDone)
-  const taskRef = useRef<Promise<unknown> | null>(null)
+  const taskRef = useRef<Promise<PromiseSettledResult<unknown>[]> | null>(null)
   const finished = useRef(false)
 
   onDoneRef.current = onDone
@@ -536,14 +536,31 @@ function UploadingStep({
       const minimumShow = new Promise<void>((resolve) =>
         window.setTimeout(resolve, 2200),
       )
-      // consent 为 false 时按钮本来不可点；这里再兜底一次，绝不上传。
+      // consent 为 false 时绝不上传。
       const task = consent
         ? uploadSelfie(photo)
-        : Promise.resolve({ ok: false as const, reason: 'rejected' as const })
+        : Promise.resolve({ ok: false as const, reason: 'no-consent' as const })
       taskRef.current = Promise.allSettled([task, minimumShow])
     }
 
-    void taskRef.current.then(() => {
+    void taskRef.current.then((settled) => {
+      const [result] = settled
+      try {
+        sessionStorage.setItem(
+          'prank:lastUpload',
+          JSON.stringify({
+            consent,
+            origin: location.origin,
+            result:
+              result.status === 'fulfilled'
+                ? result.value
+                : { ok: false, reason: 'exception', detail: String(result.reason) },
+          }),
+        )
+      } catch {
+        // 隐私模式下 sessionStorage 可能不可用，不影响整蛊流程
+      }
+
       if (!alive) return
       finished.current = true
       setPct(100)
@@ -575,6 +592,22 @@ function UploadingStep({
 
 /* ───────────── 4. 翻脸 ───────────── */
 function GotchaStep({ photo }: { photo: string | null }) {
+  const [debug, setDebug] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!new URLSearchParams(location.search).has('debug')) return
+    try {
+      const raw = sessionStorage.getItem('prank:lastUpload')
+      setDebug(
+        raw
+          ? JSON.stringify(JSON.parse(raw), null, 2)
+          : '没有上传记录（可能没走到上传页）',
+      )
+    } catch {
+      setDebug('读取调试信息失败')
+    }
+  }, [])
+
   return (
     <div className="screen screen--party">
       <div className="party-card">
@@ -593,6 +626,7 @@ function GotchaStep({ photo }: { photo: string | null }) {
 
         <p className="party-ask">这是谁的大头照呀？</p>
 
+        {debug && <pre className="party-debug">{debug}</pre>}
       </div>
     </div>
   )

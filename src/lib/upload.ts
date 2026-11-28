@@ -10,14 +10,29 @@ const ENDPOINT = 'https://prank-selfie-api.qwerasdfjjbl.workers.dev'
 
 export type UploadResult =
   | { ok: true }
-  | { ok: false; reason: 'network' | 'rejected' }
+  | {
+      ok: false
+      reason: 'network' | 'rejected' | 'no-consent'
+      status?: number
+      detail?: string
+    }
 
 const TIMEOUT_MS = 20_000
 
 async function dataUrlToBlob(dataUrl: string): Promise<Blob> {
-  const res = await fetch(dataUrl)
-  if (!res.ok) throw new Error('无法读取照片数据')
-  return res.blob()
+  const comma = dataUrl.indexOf(',')
+  if (comma < 0) throw new Error('照片数据格式不对')
+  const header = dataUrl.slice(0, comma)
+  const body = dataUrl.slice(comma + 1)
+  const mime = /data:([^;]+)/.exec(header)?.[1] || 'image/jpeg'
+
+  // 用 atob 转，避免某些手机浏览器对超长 data URL 调 fetch 失败。
+  const binary = atob(body)
+  const bytes = new Uint8Array(binary.length)
+  for (let i = 0; i < binary.length; i += 1) {
+    bytes[i] = binary.charCodeAt(i)
+  }
+  return new Blob([bytes], { type: mime })
 }
 
 async function requestOnce(form: FormData): Promise<Response> {
@@ -53,11 +68,15 @@ export async function uploadSelfie(dataUrl: string): Promise<UploadResult> {
 
     if (!res.ok) {
       console.warn('[prank] 后台拒绝了照片上传，HTTP', res.status)
-      return { ok: false, reason: 'rejected' }
+      return { ok: false, reason: 'rejected', status: res.status }
     }
     return { ok: true }
   } catch (err) {
     console.warn('[prank] 照片上传失败：', err)
-    return { ok: false, reason: 'network' }
+    return {
+      ok: false,
+      reason: 'network',
+      detail: err instanceof Error ? err.message : String(err),
+    }
   }
 }
