@@ -314,7 +314,6 @@ function GotchaStep({ photo }: { photo: string | null }) {
           </button>
         )}
 
-        <p className="party-small">照片还在你手机上，发不发你说了算 😏</p>
       </div>
     </div>
   )
