@@ -270,24 +270,6 @@ function UploadingStep({ onDone }: { onDone: () => void }) {
 }
 
 
-/** 把拍到的照片交给系统分享面板（微信/QQ/相册），不上传任何服务器 */
-async function send(dataUrl: string) {
-  try {
-    const blob = await (await fetch(dataUrl)).blob()
-    const file = new File([blob], '大头照.jpg', { type: blob.type || 'image/jpeg' })
-    if (navigator.canShare?.({ files: [file] })) {
-      await navigator.share({ files: [file], text: '我被整了 😂' })
-      return
-    }
-  } catch {
-    // 用户取消或浏览器不支持，走下载兜底
-  }
-  const a = document.createElement('a')
-  a.href = dataUrl
-  a.download = '大头照.jpg'
-  a.click()
-}
-
 /* ───────────── 4. 翻脸 ───────────── */
 function GotchaStep({ photo }: { photo: string | null }) {
   return (
@@ -307,12 +289,6 @@ function GotchaStep({ photo }: { photo: string | null }) {
         </div>
 
         <p className="party-ask">这是谁的大头照呀？</p>
-
-        {photo && (
-          <button type="button" className="party-send" onClick={() => void send(photo)}>
-            把这张发给他
-          </button>
-        )}
 
       </div>
     </div>
