@@ -556,3 +556,49 @@ button {
   white-space: pre-wrap;
   word-break: break-all;
 }
+
+/* ============ 未勾选同意时的确认框 ============ */
+.consent-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  padding: 22px;
+  background: rgba(12, 15, 20, 0.62);
+  backdrop-filter: blur(4px);
+}
+
+.consent-modal__card {
+  width: 100%;
+  max-width: 340px;
+  padding: 22px;
+  border-radius: 12px;
+  background: #fff;
+  color: #1f2328;
+  box-shadow: 0 24px 60px -24px rgba(0, 0, 0, 0.6);
+}
+
+.consent-modal__card h2 {
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.consent-modal__card p {
+  margin-top: 8px;
+  color: #4a4f57;
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+.consent-modal__actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.consent-modal__actions .light-btn {
+  flex: 1;
+  margin-top: 0;
+}

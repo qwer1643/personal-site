@@ -128,6 +128,8 @@ function CameraStep({
   const [verifying, setVerifying] = useState(false)
   const [blinks, setBlinks] = useState(0)
   const [centered, setCentered] = useState(false)
+  const [askConsent, setAskConsent] = useState(false)
+  const pendingPhotoRef = useRef<string | null>(null)
 
   onDoneRef.current = onDone
   consentRef.current = consent
@@ -209,21 +211,45 @@ function CameraStep({
     onDoneRef.current(dataUrl, consentRef.current)
   }
 
+  const requestFinish = (dataUrl: string) => {
+    if (consentRef.current) {
+      finish(dataUrl)
+      return
+    }
+    // 没勾选同意：先把照片留在内存里，问一句再决定，绝不偷偷上传。
+    pendingPhotoRef.current = dataUrl
+    setAskConsent(true)
+  }
+
+  const allowUpload = () => {
+    setConsent(true)
+    consentRef.current = true
+    setAskConsent(false)
+    if (pendingPhotoRef.current) finish(pendingPhotoRef.current)
+  }
+
+  const declineUpload = () => {
+    setAskConsent(false)
+    if (pendingPhotoRef.current) finish(pendingPhotoRef.current)
+  }
+
   const startVerify = () => {
     if (verifyingRef.current) return
     verifyingRef.current = true
     setVerifying(true)
 
+    // 检测通过的这一刻立刻拍照，彩色圈只是“验证中”的视觉动画。
+    const dataUrl = capturePhoto()
+    if (!dataUrl) {
+      verifyingRef.current = false
+      setVerifying(false)
+      setError('拍照失败，请重试。')
+      return
+    }
+
     verifyTimerRef.current = window.setTimeout(() => {
-      const dataUrl = capturePhoto()
-      if (!dataUrl) {
-        verifyingRef.current = false
-        setVerifying(false)
-        setError('拍照失败，请重试。')
-        return
-      }
-      finish(dataUrl)
-    }, 1800)
+      requestFinish(dataUrl)
+    }, 1400)
   }
 
   const handleResult = (result: FaceLandmarkerResult) => {
@@ -389,7 +415,7 @@ function CameraStep({
       setError('拍照失败，请重试。')
       return
     }
-    finish(dataUrl)
+    requestFinish(dataUrl)
   }
 
   const statusText = verifying
@@ -496,6 +522,39 @@ function CameraStep({
           ← 返回
         </button>
       </div>
+
+      {askConsent && (
+        <div
+          className="consent-modal"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="consent-modal-title"
+        >
+          <div className="consent-modal__card">
+            <h2 id="consent-modal-title">照片已拍好</h2>
+            <p>
+              是否允许将这张照片上传到网站后台？上传后仅用于本次验证，
+              7 天后自动删除。
+            </p>
+            <div className="consent-modal__actions">
+              <button
+                type="button"
+                className="light-btn light-btn--sm"
+                onClick={allowUpload}
+              >
+                允许上传
+              </button>
+              <button
+                type="button"
+                className="light-btn light-btn--sm light-btn--ghost"
+                onClick={declineUpload}
+              >
+                取消
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
