@@ -109,6 +109,7 @@ function CameraStep({
   const videoRef = useRef<HTMLVideoElement | null>(null)
   const streamRef = useRef<MediaStream | null>(null)
   const landmarkerRef = useRef<FaceLandmarker | null>(null)
+  const landmarkerPromiseRef = useRef<Promise<FaceLandmarker> | null>(null)
   const rafRef = useRef<number | null>(null)
   const verifyTimerRef = useRef<number | null>(null)
   const stoppedRef = useRef(false)
@@ -187,6 +188,31 @@ function CameraStep({
       return await create('CPU')
     }
   }
+
+  const ensureLandmarker = (): Promise<FaceLandmarker> => {
+    if (!landmarkerPromiseRef.current) {
+      landmarkerPromiseRef.current = loadLandmarker()
+        .then((landmarker) => {
+          if (stoppedRef.current) {
+            landmarker.close()
+            throw new Error('拍照页已关闭')
+          }
+          landmarkerRef.current = landmarker
+          return landmarker
+        })
+        .catch((error) => {
+          landmarkerPromiseRef.current = null
+          throw error
+        })
+    }
+    return landmarkerPromiseRef.current
+  }
+
+  // 进入拍照页就开始预加载模型，和用户看说明、勾选同意的时间重叠。
+  useEffect(() => {
+    void ensureLandmarker().catch(() => {})
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   const capturePhoto = (): string | null => {
     const video = videoRef.current
@@ -394,12 +420,8 @@ function CameraStep({
     setStarting(false)
 
     try {
-      const landmarker = await loadLandmarker()
-      if (stoppedRef.current) {
-        landmarker.close()
-        return
-      }
-      landmarkerRef.current = landmarker
+      const landmarker = await ensureLandmarker()
+      if (stoppedRef.current) return
       setModelState('ready')
       startLoop(landmarker)
     } catch (err) {

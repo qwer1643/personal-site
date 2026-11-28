@@ -85,7 +85,9 @@ https://prank-selfie-api.qwerasdfjjbl.workers.dev/admin
 ## 真人检测怎么做的
 
 - 浏览器端使用 MediaPipe Face Landmarker，在设备上检测人脸位置和眨眼，不上传视频流；
-- 模型和 WASM 文件放在 `public/mediapipe/`，只有点“开启摄像头”后才加载；
+- 模型和 WASM 文件放在 `public/mediapipe/`；进入拍照页就开始预加载，和看说明的时间重叠；
+- WASM 提供 gzip 版本（14MB → 4MB），由 `public/sw.js` 解压并写入 CacheStorage；
+- 模型和 WASM 会被 Service Worker 长期缓存，第二次打开基本是秒开；
 - 人脸进入圆圈、连续眨两次眼后，显示 1.8 秒的彩色验证环，然后自动拍照；
 - 如果模型加载失败，会退回到“拍照并继续”的手动按钮，避免整蛊流程卡死；
 - 只有用户勾选同意后，照片才会真正上传到 Worker 后台。

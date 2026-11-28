@@ -11,3 +11,9 @@ createRoot(el).render(
     <App />
   </StrictMode>,
 )
+
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker
+    .register(`${import.meta.env.BASE_URL}sw.js`)
+    .catch((error) => console.warn('[prank] Service Worker 注册失败', error))
+}
