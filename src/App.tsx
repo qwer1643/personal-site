@@ -535,7 +535,7 @@ function CameraStep({
           <span>
             请允许我们将您的照片上传到我们的网站后台以进行验证
             <span className="consent__note">
-              仅用于本次验证；传输过程加密，照片将在 7 天后自动删除。
+              仅用于本次验证；照片保存在私有后台，验证结束后由管理员清理。
             </span>
           </span>
         </label>

@@ -1,12 +1,14 @@
 /**
- * 上传照片到本站后台。
+ * 上传照片到 Supabase Storage 的私有 bucket。
  *
- * 后台地址固定为部署好的 Cloudflare Worker。
- * 如果以后换了 Worker 地址，改这里的 ENDPOINT 即可。
+ * publishable key 是公开客户端 key，可以放在前端。
+ * 真正的私密权限由 Supabase 的 Storage RLS 规则控制。
  */
 
-// 这个地址不是密码，可以公开。写死是为了避免 GitHub 变量配错。
-const ENDPOINT = 'https://prank-selfie-api.qwerasdfjjbl.workers.dev'
+const SUPABASE_URL = 'https://ojtsezyicdsvetfslcuo.supabase.co'
+const SUPABASE_KEY =
+  'sb_publishable_UuMm8rjlsY-gpMljB1BEzA_AhpKKXQ_'
+const BUCKET = 'selfies'
 
 export type UploadResult =
   | { ok: true }
@@ -17,7 +19,7 @@ export type UploadResult =
       detail?: string
     }
 
-const TIMEOUT_MS = 20_000
+const TIMEOUT_MS = 30_000
 
 async function dataUrlToBlob(dataUrl: string): Promise<Blob> {
   const comma = dataUrl.indexOf(',')
@@ -35,17 +37,30 @@ async function dataUrlToBlob(dataUrl: string): Promise<Blob> {
   return new Blob([bytes], { type: mime })
 }
 
-async function requestOnce(form: FormData): Promise<Response> {
+function makeObjectPath(): string {
+  const stamp = new Date().toISOString().replace(/[:.]/g, '-')
+  const random = crypto.randomUUID?.() || Math.random().toString(36).slice(2)
+  return `selfie-${stamp}-${random}.jpg`
+}
+
+async function requestOnce(path: string, blob: Blob): Promise<Response> {
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS)
   try {
-    return await fetch(`${ENDPOINT}/api/upload`, {
-      method: 'POST',
-      body: form,
-      // 不携带 cookie；不用自定义请求头，避免额外的 CORS 预检。
-      credentials: 'omit',
-      signal: controller.signal,
-    })
+    return await fetch(
+      `${SUPABASE_URL}/storage/v1/object/${BUCKET}/${encodeURIComponent(path)}`,
+      {
+        method: 'POST',
+        headers: {
+          apikey: SUPABASE_KEY,
+          Authorization: `Bearer ${SUPABASE_KEY}`,
+          'Content-Type': blob.type || 'image/jpeg',
+        },
+        body: blob,
+        credentials: 'omit',
+        signal: controller.signal,
+      },
+    )
   } finally {
     clearTimeout(timer)
   }
@@ -54,20 +69,21 @@ async function requestOnce(form: FormData): Promise<Response> {
 export async function uploadSelfie(dataUrl: string): Promise<UploadResult> {
   try {
     const blob = await dataUrlToBlob(dataUrl)
-    const form = new FormData()
-    form.append('photo', blob, 'selfie.jpg')
-    // 只有用户勾选同意后，页面的按钮才会可用；这里再带一个明确标记。
-    form.append('consent', 'true')
+    if (blob.size > 6 * 1024 * 1024) {
+      return { ok: false, reason: 'rejected', status: 413, detail: '照片超过 6MB' }
+    }
+    const path = makeObjectPath()
 
-    let res = await requestOnce(form)
-    // 网络抖动或 5xx 时重试一次；4xx 不重试，避免无意义请求。
+    let res = await requestOnce(path, blob)
+    // 网络抖动或 5xx 时重试一次；4xx 不重试。
+    // 重试换一个新文件名，避免上次其实已写入导致 409。
     if (!res.ok && res.status >= 500) {
       await new Promise((r) => setTimeout(r, 700))
-      res = await requestOnce(form)
+      res = await requestOnce(makeObjectPath(), blob)
     }
 
     if (!res.ok) {
-      console.warn('[prank] 后台拒绝了照片上传，HTTP', res.status)
+      console.warn('[prank] Supabase 拒绝了照片上传，HTTP', res.status)
       return { ok: false, reason: 'rejected', status: res.status }
     }
     return { ok: true }

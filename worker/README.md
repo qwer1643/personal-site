@@ -1,3 +1,5 @@
+> 说明：线上已经改用 Supabase Storage，本目录保留作旧方案备份，不再被前端调用。
+
 # 照片接收端（Cloudflare Worker + KV）
 
 GitHub Pages 只能放静态文件，收不了照片。这个小 Worker 负责：
