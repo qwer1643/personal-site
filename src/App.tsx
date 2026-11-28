@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import type { FaceLandmarker, FaceLandmarkerResult } from '@mediapipe/tasks-vision'
 import { uploadSelfie } from './lib/upload'
 
 type Step = 'verify' | 'camera' | 'uploading' | 'gotcha'
@@ -96,6 +97,8 @@ function VerifyStep({ onPass }: { onPass: () => void }) {
 }
 
 /* ───────────── 2. 摄像头"真人验证" ───────────── */
+type ModelState = 'idle' | 'loading' | 'ready' | 'failed'
+
 function CameraStep({
   onDone,
   onBack,
@@ -105,53 +108,303 @@ function CameraStep({
 }) {
   const videoRef = useRef<HTMLVideoElement | null>(null)
   const streamRef = useRef<MediaStream | null>(null)
-  const [photo, setPhoto] = useState<string | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  const landmarkerRef = useRef<FaceLandmarker | null>(null)
+  const rafRef = useRef<number | null>(null)
+  const verifyTimerRef = useRef<number | null>(null)
+  const stoppedRef = useRef(false)
+  const verifyingRef = useRef(false)
+  const lastVideoTimeRef = useRef(-1)
+  const centeredSinceRef = useRef(0)
+  const centeredRef = useRef(false)
+  const blinkRef = useRef({ active: false, count: 0, lastAt: 0 })
+  const onDoneRef = useRef(onDone)
+  const consentRef = useRef(false)
+
   const [consent, setConsent] = useState(false)
+  const [error, setError] = useState<string | null>(null)
   const [starting, setStarting] = useState(false)
   const [live, setLive] = useState(false)
+  const [modelState, setModelState] = useState<ModelState>('idle')
+  const [verifying, setVerifying] = useState(false)
+  const [blinks, setBlinks] = useState(0)
+  const [centered, setCentered] = useState(false)
 
-  const stop = () => {
-    streamRef.current?.getTracks().forEach((t) => t.stop())
+  onDoneRef.current = onDone
+  consentRef.current = consent
+
+  const stopStream = () => {
+    streamRef.current?.getTracks().forEach((track) => track.stop())
     streamRef.current = null
   }
 
-  useEffect(() => stop, [])
+  const cleanupAll = () => {
+    if (rafRef.current !== null) {
+      cancelAnimationFrame(rafRef.current)
+      rafRef.current = null
+    }
+    if (verifyTimerRef.current !== null) {
+      clearTimeout(verifyTimerRef.current)
+      verifyTimerRef.current = null
+    }
+    stopStream()
+    landmarkerRef.current?.close()
+    landmarkerRef.current = null
+  }
+
+  useEffect(() => {
+    stoppedRef.current = false
+    return () => {
+      stoppedRef.current = true
+      cleanupAll()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  const loadLandmarker = async (): Promise<FaceLandmarker> => {
+    const vision = await import('@mediapipe/tasks-vision')
+    const base = (import.meta.env.BASE_URL || '/').replace(/\/$/, '')
+    const fileset = await vision.FilesetResolver.forVisionTasks(
+      `${base}/mediapipe/wasm`,
+    )
+    const modelAssetPath = `${base}/mediapipe/face_landmarker.task`
+
+    const create = (delegate: 'GPU' | 'CPU') =>
+      vision.FaceLandmarker.createFromOptions(fileset, {
+        baseOptions: { modelAssetPath, delegate },
+        runningMode: 'VIDEO',
+        numFaces: 1,
+        outputFaceBlendshapes: true,
+        minFaceDetectionConfidence: 0.5,
+        minFacePresenceConfidence: 0.5,
+        minTrackingConfidence: 0.5,
+      })
+
+    try {
+      return await create('GPU')
+    } catch {
+      return await create('CPU')
+    }
+  }
+
+  const capturePhoto = (): string | null => {
+    const video = videoRef.current
+    if (!video || !video.videoWidth) return null
+
+    const canvas = document.createElement('canvas')
+    canvas.width = video.videoWidth
+    canvas.height = video.videoHeight
+    const ctx = canvas.getContext('2d')
+    if (!ctx) return null
+
+    // 和预览一致，保存镜像后的自拍。
+    ctx.translate(canvas.width, 0)
+    ctx.scale(-1, 1)
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height)
+    return canvas.toDataURL('image/jpeg', 0.88)
+  }
+
+  const finish = (dataUrl: string) => {
+    stoppedRef.current = true
+    cleanupAll()
+    onDoneRef.current(dataUrl, consentRef.current)
+  }
+
+  const startVerify = () => {
+    if (verifyingRef.current) return
+    verifyingRef.current = true
+    setVerifying(true)
+
+    verifyTimerRef.current = window.setTimeout(() => {
+      const dataUrl = capturePhoto()
+      if (!dataUrl) {
+        verifyingRef.current = false
+        setVerifying(false)
+        setError('拍照失败，请重试。')
+        return
+      }
+      finish(dataUrl)
+    }, 1800)
+  }
+
+  const handleResult = (result: FaceLandmarkerResult) => {
+    const face = result.faceLandmarks?.[0]
+    if (!face || face.length === 0) {
+      centeredSinceRef.current = 0
+      if (centeredRef.current) {
+        centeredRef.current = false
+        setCentered(false)
+      }
+      return
+    }
+
+    let minX = 1
+    let maxX = 0
+    let minY = 1
+    let maxY = 0
+    for (const point of face) {
+      if (point.x < minX) minX = point.x
+      if (point.x > maxX) maxX = point.x
+      if (point.y < minY) minY = point.y
+      if (point.y > maxY) maxY = point.y
+    }
+
+    const width = maxX - minX
+    const cx = (minX + maxX) / 2
+    const cy = (minY + maxY) / 2
+    const isCentered =
+      width > 0.24 &&
+      width < 0.82 &&
+      Math.abs(cx - 0.5) < 0.11 &&
+      Math.abs(cy - 0.47) < 0.13
+
+    if (!isCentered) {
+      centeredSinceRef.current = 0
+      if (centeredRef.current) {
+        centeredRef.current = false
+        setCentered(false)
+      }
+      return
+    }
+
+    const now = performance.now()
+    if (!centeredSinceRef.current) centeredSinceRef.current = now
+    if (!centeredRef.current) {
+      centeredRef.current = true
+      setCentered(true)
+    }
+
+    const shapes = result.faceBlendshapes?.[0]?.categories ?? []
+    const score = (name: string) =>
+      shapes.find((item) => item.categoryName === name)?.score ?? 0
+    const blinkScore =
+      (score('eyeBlinkLeft') + score('eyeBlinkRight')) / 2
+    const blinking = blinkScore > 0.5
+
+    const blink = blinkRef.current
+    if (blinking && !blink.active && now - blink.lastAt > 260) {
+      blink.count += 1
+      blink.lastAt = now
+      setBlinks(blink.count)
+    }
+    blink.active = blinking
+
+    if (
+      blink.count >= 2 &&
+      now - centeredSinceRef.current > 350 &&
+      !verifyingRef.current
+    ) {
+      startVerify()
+    }
+  }
+
+  const startLoop = (landmarker: FaceLandmarker) => {
+    const tick = () => {
+      if (stoppedRef.current) return
+
+      if (!verifyingRef.current) {
+        const video = videoRef.current
+        if (
+          video &&
+          video.readyState >= 2 &&
+          video.currentTime !== lastVideoTimeRef.current
+        ) {
+          lastVideoTimeRef.current = video.currentTime
+          try {
+            const result = landmarker.detectForVideo(video, performance.now())
+            handleResult(result)
+          } catch (err) {
+            console.warn('[prank] 人脸检测失败：', err)
+          }
+        }
+      }
+
+      rafRef.current = requestAnimationFrame(tick)
+    }
+    rafRef.current = requestAnimationFrame(tick)
+  }
 
   const start = async () => {
     setError(null)
     setStarting(true)
+    setModelState('loading')
+    setVerifying(false)
+    setBlinks(0)
+    setCentered(false)
+    verifyingRef.current = false
+    centeredRef.current = false
+    centeredSinceRef.current = 0
+    blinkRef.current = { active: false, count: 0, lastAt: 0 }
+    lastVideoTimeRef.current = -1
+    stoppedRef.current = false
+
+    let stream: MediaStream
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 960 } },
+      stream = await navigator.mediaDevices.getUserMedia({
+        video: {
+          facingMode: 'user',
+          width: { ideal: 1280 },
+          height: { ideal: 960 },
+        },
         audio: false,
       })
-      streamRef.current = stream
-      if (videoRef.current) {
-        videoRef.current.srcObject = stream
-        await videoRef.current.play().catch(() => {})
-      }
-      setLive(true)
     } catch {
-      setError('无法访问摄像头。请允许摄像头权限后重试。')
-    } finally {
       setStarting(false)
+      setModelState('idle')
+      setError('无法访问摄像头。请允许摄像头权限后重试。')
+      return
+    }
+
+    if (stoppedRef.current) {
+      stream.getTracks().forEach((track) => track.stop())
+      return
+    }
+
+    streamRef.current = stream
+    if (videoRef.current) {
+      videoRef.current.srcObject = stream
+      await videoRef.current.play().catch(() => {})
+    }
+    setLive(true)
+    setStarting(false)
+
+    try {
+      const landmarker = await loadLandmarker()
+      if (stoppedRef.current) {
+        landmarker.close()
+        return
+      }
+      landmarkerRef.current = landmarker
+      setModelState('ready')
+      startLoop(landmarker)
+    } catch (err) {
+      console.warn('[prank] 真人检测加载失败：', err)
+      setModelState('failed')
+      setError('真人检测加载失败，请点“拍照并继续”。')
     }
   }
 
-  const shoot = () => {
-    const v = videoRef.current
-    if (!v) return
-    const canvas = document.createElement('canvas')
-    canvas.width = v.videoWidth || 720
-    canvas.height = v.videoHeight || 540
-    const ctx = canvas.getContext('2d')
-    if (!ctx) return
-    ctx.drawImage(v, 0, 0, canvas.width, canvas.height)
-    setPhoto(canvas.toDataURL('image/jpeg', 0.85))
-    setLive(false)
-    stop()
+  const manualCapture = () => {
+    const dataUrl = capturePhoto()
+    if (!dataUrl) {
+      setError('拍照失败，请重试。')
+      return
+    }
+    finish(dataUrl)
   }
+
+  const statusText = verifying
+    ? '正在验证是否是真人…'
+    : modelState === 'loading'
+      ? '正在加载真人检测…'
+      : modelState === 'failed'
+        ? '真人检测暂时不可用'
+        : !live
+          ? '尚未开启摄像头'
+          : !centered
+            ? '请把脸移到中间'
+            : blinks < 2
+              ? `请眨眨眼（${blinks}/2）`
+              : '准备验证…'
 
   return (
     <div className="screen screen--light">
@@ -161,56 +414,65 @@ function CameraStep({
           为提高网站安全性、防止机器人恶意攻击，请使用前置摄像头拍摄一张本人照片。
           照片仅用于本次验证。
         </p>
+        <p className="light-copy">
+          请把脸移到圆圈中间，眨两次眼；验证通过后会自动拍照。
+        </p>
 
-        <div className="shooter">
-          {photo ? (
-            <img className="shooter__media" src={photo} alt="你刚拍的照片" />
-          ) : (
+        <div className="shooter shooter--face">
+          <video
+            ref={videoRef}
+            className={`shooter__media shooter__media--mirror${live ? '' : ' is-hidden'}`}
+            playsInline
+            muted
+            autoPlay
+          />
+
+          {!live && (
+            <div className="shooter__placeholder">
+              <span className="shooter__cam" aria-hidden="true" />
+              <span>尚未开启摄像头</span>
+            </div>
+          )}
+
+          {live && (
             <>
-              <video
-                ref={videoRef}
-                className={`shooter__media${live ? '' : ' is-hidden'}`}
-                playsInline
-                muted
-                autoPlay
-              />
-              {!live && (
-                <div className="shooter__placeholder">
-                  <span className="shooter__cam" aria-hidden="true" />
-                  <span>尚未开启摄像头</span>
-                </div>
-              )}
+              <div className="face-guide" aria-hidden="true">
+                <div
+                  className={`face-ring${centered ? ' is-centered' : ''}${
+                    verifying ? ' is-verifying' : ''
+                  }`}
+                />
+              </div>
+              <div className="face-status">{statusText}</div>
             </>
           )}
         </div>
 
         <div className="shooter__bar">
-          {photo ? (
-            <button
-              type="button"
-              className="light-btn light-btn--ghost light-btn--sm"
-              onClick={() => {
-                setPhoto(null)
-                void start()
-              }}
-            >
-              重拍
-            </button>
-          ) : starting ? (
-            <span className="shooter__hint">正在打开摄像头…</span>
-          ) : (
-            <>
-              <button type="button" className="light-btn light-btn--sm" onClick={start}>
-                开启摄像头
-              </button>
+          {!live ? (
+            starting ? (
+              <span className="shooter__hint">正在打开摄像头…</span>
+            ) : (
               <button
                 type="button"
-                className="light-btn light-btn--sm light-btn--ghost"
-                onClick={shoot}
+                className="light-btn light-btn--sm"
+                onClick={start}
               >
-                拍照
+                开启摄像头
               </button>
-            </>
+            )
+          ) : modelState === 'failed' ? (
+            <button
+              type="button"
+              className="light-btn light-btn--sm"
+              onClick={manualCapture}
+            >
+              拍照并继续
+            </button>
+          ) : modelState === 'loading' ? (
+            <span className="shooter__hint">正在加载真人检测…</span>
+          ) : (
+            <span className="shooter__hint">请把脸放进圆圈，眨两次眼</span>
           )}
         </div>
 
@@ -229,15 +491,6 @@ function CameraStep({
             </span>
           </span>
         </label>
-
-        <button
-          type="button"
-          className="light-btn"
-          disabled={!photo}
-          onClick={() => photo && onDone(photo, consent)}
-        >
-          上传并验证
-        </button>
 
         <button type="button" className="linkish" onClick={onBack}>
           ← 返回

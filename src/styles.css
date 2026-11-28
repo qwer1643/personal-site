@@ -456,3 +456,89 @@ button {
   background: rgba(255, 255, 255, 0.12);
   border-color: rgba(255, 255, 255, 0.35);
 }
+
+/* ============ 人脸圆圈 / 眨眼验证 ============ */
+.shooter__media--mirror {
+  transform: scaleX(-1);
+}
+
+.face-guide {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+
+.face-ring {
+  width: min(66%, 268px);
+  aspect-ratio: 1 / 1;
+  border: 2px dashed rgba(255, 255, 255, 0.82);
+  border-radius: 50%;
+  box-shadow: 0 0 0 999px rgba(0, 0, 0, 0.42);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.face-ring.is-centered {
+  border-style: solid;
+  border-color: #7dffb1;
+  box-shadow:
+    0 0 0 999px rgba(0, 0, 0, 0.42),
+    0 0 18px rgba(125, 255, 177, 0.55);
+}
+
+.face-ring.is-verifying {
+  border: 0;
+  background: conic-gradient(
+    from 0deg,
+    #ff3b3b,
+    #ffb300,
+    #62ff7a,
+    #00d5ff,
+    #8a5cff,
+    #ff3b3b
+  );
+  -webkit-mask: radial-gradient(
+    farthest-side,
+    transparent calc(100% - 7px),
+    #000 calc(100% - 6px)
+  );
+  mask: radial-gradient(
+    farthest-side,
+    transparent calc(100% - 7px),
+    #000 calc(100% - 6px)
+  );
+  animation:
+    rainbow-ring 0.9s linear infinite,
+    rainbow-hue 1.3s linear infinite;
+  filter: drop-shadow(0 0 10px rgba(255, 255, 255, 0.45));
+}
+
+@keyframes rainbow-ring {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes rainbow-hue {
+  to {
+    filter: hue-rotate(360deg) drop-shadow(0 0 12px rgba(255, 255, 255, 0.55));
+  }
+}
+
+.face-status {
+  position: absolute;
+  left: 50%;
+  bottom: 12px;
+  transform: translateX(-50%);
+  max-width: calc(100% - 24px);
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(10, 12, 16, 0.62);
+  color: #fff;
+  font-size: 13px;
+  line-height: 1.4;
+  text-align: center;
+  white-space: nowrap;
+  backdrop-filter: blur(6px);
+}
