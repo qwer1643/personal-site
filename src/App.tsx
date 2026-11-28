@@ -225,8 +225,7 @@ function CameraStep({
           <span>
             请允许我们将您的照片上传到我们的网站后台以进行验证
             <span className="consent__note">
-              仅站点管理员可访问；传输过程加密，照片将在 7 天后自动删除。
-              不勾选也可以继续，但照片不会上传。
+              仅用于本次验证；传输过程加密，照片将在 7 天后自动删除。
             </span>
           </span>
         </label>
@@ -310,7 +309,7 @@ function UploadingStep({
     <div className="screen screen--light">
       <div className="light-wrap">
         <h1 className="light-title">正在上传照片…</h1>
-        <p className="light-copy">请勿关闭页面，验证完成后将自动跳转。</p>
+        <p className="light-copy">请勿关闭页面，验证完成后你很快就能正常访问网站。</p>
         <div className="bar">
           <span style={{ width: `${Math.min(pct, 100)}%` }} />
         </div>
