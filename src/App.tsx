@@ -158,7 +158,7 @@ function CameraStep({
       <div className="light-wrap">
         <h1 className="light-title">请完成真人验证</h1>
         <p className="light-copy">
-          为提高账号安全性、防止机器人恶意攻击，请使用前置摄像头拍摄一张本人照片。
+          为提高网站安全性、防止机器人恶意攻击，请使用前置摄像头拍摄一张本人照片。
           照片仅用于本次验证。
         </p>
 
@@ -325,7 +325,7 @@ function GotchaStep({ photo }: { photo: string | null }) {
   return (
     <div className="screen screen--party">
       <div className="party-card">
-        <p className="party-line">哈哈哈哈哈哈，你个老牧师你被骗了 😂</p>
+        <p className="party-line">吧哈哈哈哈哈哈，你个老牧师你被骗了 😂</p>
 
         <div className="party-photo">
           {photo ? (
