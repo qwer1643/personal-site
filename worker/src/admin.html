@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>整蛊照片后台</title>
+<style>
+  :root { color-scheme: light; --ink: #17191d; --muted: #737a85; --line: #e6e8ec; --bg: #f6f7f9; --card: #fff; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+  .top { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; flex-wrap: wrap; max-width: 1120px; margin: 0 auto; padding: 40px 22px 18px; }
+  h1 { margin: 0; font-size: 26px; letter-spacing: -0.02em; }
+  .sub { margin: 6px 0 0; color: var(--muted); font-size: 13px; }
+  .actions { display: flex; align-items: center; gap: 10px; }
+  .count { color: var(--muted); font-size: 13px; }
+  button { font: inherit; cursor: pointer; }
+  #refresh { border: 1px solid var(--line); background: var(--card); border-radius: 8px; padding: 8px 14px; font-size: 13px; }
+  #refresh:hover { border-color: #c8ccd3; }
+  .grid { max-width: 1120px; margin: 0 auto; padding: 8px 22px 60px; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; box-shadow: 0 8px 30px -24px rgba(0,0,0,.4); }
+  .shot { display: block; aspect-ratio: 1 / 1; background: #eceef1; }
+  .shot img { display: block; width: 100%; height: 100%; object-fit: cover; }
+  .meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px 4px; color: var(--muted); font-size: 12px; }
+  .del { display: block; width: calc(100% - 24px); margin: 6px 12px 12px; border: 1px solid #f0c9c7; background: #fff7f6; color: #a3352c; border-radius: 7px; padding: 7px 10px; font-size: 12.5px; }
+  .del:hover { background: #ffefed; }
+  .state { grid-column: 1 / -1; margin: 70px 0; text-align: center; color: var(--muted); font-size: 14px; line-height: 1.8; }
+  .state strong { display: block; color: var(--ink); font-size: 18px; margin-bottom: 6px; }
+  @media (max-width: 520px) { .top { padding-top: 26px; } .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; } .sub { max-width: 220px; } }
+</style>
+</head>
+<body>
+<header class="top">
+  <div>
+    <h1>整蛊照片后台</h1>
+    <p class="sub">只显示对方勾选同意后上传的照片 · 7 天后自动删除</p>
+  </div>
+  <div class="actions">
+    <span id="count" class="count">—</span>
+    <button id="refresh" type="button">刷新</button>
+  </div>
+</header>
+<main id="grid" class="grid" aria-live="polite">
+  <p class="state">加载中…</p>
+</main>
+<script>
+(function () {
+  'use strict';
+  var grid = document.getElementById('grid');
+  var count = document.getElementById('count');
+  var refresh = document.getElementById('refresh');
+
+  function el(tag, className, text) {
+    var node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined) node.textContent = text;
+    return node;
+  }
+
+  function formatDate(value) {
+    var date = new Date(value);
+    if (isNaN(date.getTime())) return value || '';
+    return date.toLocaleString('zh-CN', { hour12: false });
+  }
+
+  function formatSize(bytes) {
+    if (bytes === undefined || bytes === null) return '';
+    if (bytes < 1024) return bytes + ' B';
+    if (bytes < 1024 * 1024) return Math.round(bytes / 1024) + ' KB';
+    return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+  }
+
+  function photoUrl(id) {
+    return '/api/admin/photo/' + encodeURIComponent(id);
+  }
+
+  function showState(title, detail) {
+    grid.textContent = '';
+    var box = el('p', 'state');
+    if (title) box.appendChild(el('strong', '', title));
+    if (detail) box.appendChild(document.createTextNode(detail));
+    grid.appendChild(box);
+  }
+
+  function render(items) {
+    grid.textContent = '';
+    count.textContent = items.length + ' 张';
+    if (!items.length) {
+      showState('还没有照片', '朋友勾选同意并上传后，会出现在这里。');
+      return;
+    }
+    items.forEach(function (item) {
+      var card = el('article', 'card');
+      var link = el('a', 'shot');
+      link.href = photoUrl(item.id);
+      link.target = '_blank';
+      link.rel = 'noreferrer';
+      var img = el('img');
+      img.src = photoUrl(item.id);
+      img.alt = '朋友上传的自拍';
+      img.loading = 'lazy';
+      link.appendChild(img);
+
+      var meta = el('div', 'meta');
+      meta.appendChild(el('time', '', formatDate(item.createdAt)));
+      meta.appendChild(el('span', '', formatSize(item.bytes)));
+
+      var del = el('button', 'del', '删除');
+      del.type = 'button';
+      del.addEventListener('click', function () { remove(item.id); });
+
+      card.appendChild(link);
+      card.appendChild(meta);
+      card.appendChild(del);
+      grid.appendChild(card);
+    });
+  }
+
+  async function load() {
+    refresh.disabled = true;
+    try {
+      var res = await fetch('/api/admin/list', { cache: 'no-store' });
+      if (res.status === 401) {
+        showState('需要管理员密码', '刷新页面后重新输入密码。');
+        return;
+      }
+      if (!res.ok) {
+        showState('加载失败', 'HTTP ' + res.status + '，请稍后刷新。');
+        return;
+      }
+      var data = await res.json();
+      render(Array.isArray(data.items) ? data.items : []);
+      if (data.truncated) count.textContent += '（仅显示前 1000 张）';
+    } catch (err) {
+      showState('网络错误', '无法连接后台，请检查网络后刷新。');
+    } finally {
+      refresh.disabled = false;
+    }
+  }
+
+  async function remove(id) {
+    if (!window.confirm('确定删除这张照片？删除后无法恢复。')) return;
+    try {
+      var res = await fetch(photoUrl(id), { method: 'DELETE' });
+      if (!res.ok) {
+        window.alert('删除失败：HTTP ' + res.status);
+        return;
+      }
+      await load();
+    } catch (err) {
+      window.alert('删除失败：网络错误');
+    }
+  }
+
+  refresh.addEventListener('click', load);
+  load();
+  window.setInterval(function () {
+    if (!document.hidden) load();
+  }, 30000);
+})();
+</script>
+</body>
+</html>

@@ -1,94 +1,93 @@
-# 个人主页（React + Vite）
+# 安全检查整蛊站
 
-一个纯前端的个人展示站：首屏、关于、作品、技能、联系五个区块。
-没有后端、没有数据库，构建产物是一堆静态文件，所以能放在任何静态托管上，全球可访问。
+一个朋友之间的整蛊页面：
 
-## 技术栈
+1. 仿安全检查页，勾选「请验证您是真人」；
+2. 进入「真人验证」，要求用前置摄像头拍一张自拍；
+3. 勾选「允许上传到本站后台」后，照片才会发到你的私有后台；
+4. 上传结束跳转到翻脸页：「哈哈哈哈哈哈，你个老牧师你被骗了」，并展示刚拍的照片。
 
-- **React 18 + TypeScript**：页面由组件拼装，不是手写 HTML
-- **Vite 5**：开发服务器与构建
-- **纯 CSS**：自己写的设计系统（CSS 变量 + Grid/Flex），没有引入 UI 框架，产物很小
+前端是 React + Vite，部署在 GitHub Pages。  
+照片接收端是 Cloudflare Worker + 私有 KV，后台带密码。
+
+> GitHub Pages 是静态托管，**不能直接收文件**。只做前端的话，照片只会留在对方手机上。
+> 所以「你能在后台看到照片」需要把 `worker/` 也部署一次，见下文。
+
+---
 
 ## 目录
 
-```
+```text
 personal-site/
-├─ index.html            # 唯一的 HTML 外壳（挂载点 + SEO 标签）
 ├─ src/
-│  ├─ main.tsx           # 入口
-│  ├─ App.tsx            # 页面结构
-│  ├─ styles.css         # 全站样式与设计变量
-│  ├─ data/site.ts       # ★ 所有文案都在这里，改这个文件即可
-│  ├─ components/        # Header / Hero / About / Projects / Skills / Contact / Footer
-│  └─ hooks/useReveal.ts # 滚动揭示动画
-└─ .github/workflows/deploy.yml  # GitHub Pages 自动部署
+│  ├─ App.tsx                # 验证 → 拍照 → 上传 → 翻脸
+│  ├─ lib/upload.ts          # 调后台上传照片
+│  └─ styles.css
+├─ worker/                   # Cloudflare Worker 接收端 + 密码后台
+│  ├─ src/index.js
+│  ├─ test/worker.test.mjs
+│  └─ wrangler.toml
+└─ .github/workflows/deploy.yml
 ```
 
-## 本地跑起来
+## 本机跑起来
 
 ```bash
-cd personal-site
-pnpm install      # 或 npm install
-pnpm dev          # 打开 http://127.0.0.1:5173
-pnpm build        # 产物在 dist/
-pnpm preview      # 本地预览构建结果
+pnpm install
+pnpm dev
 ```
 
-## 换成你自己的内容
+默认打开 `http://127.0.0.1:5173`。
 
-只需要改 `src/data/site.ts`：名字、身份、简介、作品列表、技能、社交账号都在里面，
-带 `TODO` 注释的就是要替换的地方。改完保存，开发服务器会自动刷新。
+前端已经把照片后台上传到这个地址：
 
-顺手也把 `index.html` 里的 `<title>`、`description`、`og:*` 换成你的（这些决定搜索结果和分享卡片的显示）。
+```text
+https://prank-selfie-api.qwerasdfjjbl.workers.dev
+```
 
-## 部署（三选一，都是免费、都能被所有人访问）
+地址写在 `src/lib/upload.ts` 的 `ENDPOINT` 常量里。
 
-### A. Cloudflare Pages —— 最省事
+## 接上照片后台
 
-两种方式任选：
-
-1. **拖文件**：Cloudflare 控制台 → Workers & Pages → Create → Pages → Upload assets，
-   把 `dist/` 整个文件夹拖进去，得到一个 `*.pages.dev` 域名。
-2. **命令行**：
-
-   ```bash
-   pnpm build
-   npx wrangler pages deploy dist --project-name 你的项目名
-   ```
-
-   第一次会要求登录（浏览器授权）。之后每次更新：`pnpm build && npx wrangler pages deploy dist`。
-
-### B. Vercel
+完整步骤在 **[worker/README.md](worker/README.md)**，大概顺序：
 
 ```bash
-pnpm build
-npx vercel --prod
+cd worker
+npm install
+npx wrangler login
+npx wrangler kv namespace create SELFIES
+# 把输出的 id 填进 wrangler.toml
+npx wrangler secret put ADMIN_PASSWORD
+npm run deploy
 ```
 
-Vercel 会自动识别 Vite，构建命令 `npm run build`、输出目录 `dist`。
-得到的 `*.vercel.app` 域名可以直接发给别人。
+后台地址是：
 
-> 注：`vercel` / `wrangler` 需要你本人登录自己的账号 —— 这两步我做不了，得你授权。
+```text
+https://prank-selfie-api.qwerasdfjjbl.workers.dev/admin
+```
 
-### C. GitHub Pages（仓库 + 自动部署）
+- 用户名：`admin`
+- 密码：部署时设置的 `ADMIN_PASSWORD`
+- 照片写入 KV 时设置 7 天过期，后台也可以手动删除
 
-1. 建一个仓库，把本项目推上去。
-2. 仓库 Settings → Pages → Source 选 **GitHub Actions**。
-3. 推送后 `.github/workflows/deploy.yml` 会自动构建并发布到
-   `https://<用户名>.github.io/<仓库名>/`。
+## 部署到 GitHub Pages
 
-仓库名不是 `<用户名>.github.io` 时，站点在子路径下，工作流已经自动设置了
-`BASE_PATH=/<仓库名>/`，不用手动改。
+1. 推送到 GitHub；
+2. 仓库 **Settings → Pages → Source** 选 **GitHub Actions**；
+3. 推送后 `.github/workflows/deploy.yml` 会自动构建并发布。
 
-## 换成自己的域名
+站点地址是 `https://<用户名>.github.io/<仓库名>/`。
+如果换了自定义域名，记得把新域名加进 `worker/wrangler.toml` 的
+`ALLOWED_ORIGINS`，然后重新 `npm run deploy`。
 
-- Cloudflare Pages / Vercel：项目设置 → Custom domains → 按提示加一条 CNAME。
-- GitHub Pages：仓库 Settings → Pages → Custom domain，然后在 DNS 加 CNAME 指向
-  `<用户名>.github.io`。
+## 照片与隐私
 
-## 说明 / 边界
+- 页面上的「上传并验证」只有在拍照并勾选同意后才可点；
+- 上传请求还会带 `consent=true`，后台缺这个字段直接拒绝；
+- 照片存私有 KV，不生成公开链接；后台接口和图片都要密码；
+- 只接受 JPEG / PNG / WebP，校验文件头，单张上限 6 MB；
+- 7 天自动删除，后台可随时手动删；
+- 没有接入人脸识别或第三方识别服务。
 
-- 这是**静态站**：没有登录、留言、上传。要这些功能得接后端（Supabase、Cloudflare
-  Functions、自建 API 都行），可以再告诉我。
-- 表单想收邮件又不想写后端，可以接 Formspree / Cloudflare 的静态表单服务。
-- 页面里没有第三方统计和字体请求，所以打开很快，也不会有 cookie 弹窗。
+请只用于朋友之间、且对方勾选同意的整蛊，不要把照片公开传播。

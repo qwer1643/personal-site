@@ -255,6 +255,14 @@ button {
   accent-color: #1b1f24;
 }
 
+.consent__note {
+  display: block;
+  margin-top: 4px;
+  color: #8b9099;
+  font-size: 12px;
+  line-height: 1.55;
+}
+
 /* ============ 上传进度 ============ */
 .bar {
   height: 6px;

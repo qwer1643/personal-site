@@ -1,26 +1,33 @@
 import { useEffect, useRef, useState } from 'react'
+import { uploadSelfie } from './lib/upload'
 
 type Step = 'verify' | 'camera' | 'uploading' | 'gotcha'
 
 export default function App() {
   const [step, setStep] = useState<Step>('verify')
-  // 照片只活在这个 state 里：不请求接口、不写 localStorage、刷新即消失
+  // 照片预览只活在这个 state 里，不写 localStorage。
+  // 勾选同意后，上传发生在 uploading 步骤；服务端会保存 7 天。
   const [photo, setPhoto] = useState<string | null>(null)
+  const [consent, setConsent] = useState(false)
 
   if (step === 'verify') return <VerifyStep onPass={() => setStep('camera')} />
 
   if (step === 'camera')
     return (
       <CameraStep
-        onDone={(dataUrl) => {
+        onDone={(dataUrl, agreed) => {
           setPhoto(dataUrl)
+          setConsent(agreed)
           setStep('uploading')
         }}
         onBack={() => setStep('verify')}
       />
     )
 
-  if (step === 'uploading') return <UploadingStep onDone={() => setStep('gotcha')} />
+  if (step === 'uploading' && photo)
+    return (
+      <UploadingStep photo={photo} consent={consent} onDone={() => setStep('gotcha')} />
+    )
 
   return <GotchaStep photo={photo} />
 }
@@ -93,7 +100,7 @@ function CameraStep({
   onDone,
   onBack,
 }: {
-  onDone: (photo: string) => void
+  onDone: (photo: string, consent: boolean) => void
   onBack: () => void
 }) {
   const videoRef = useRef<HTMLVideoElement | null>(null)
@@ -215,14 +222,20 @@ function CameraStep({
             checked={consent}
             onChange={(e) => setConsent(e.target.checked)}
           />
-          <span>请允许我们将您的照片上传到我们的后台以进行验证</span>
+          <span>
+            请允许我们将您的照片上传到我们的网站后台以进行验证
+            <span className="consent__note">
+              仅站点管理员可访问；传输过程加密，照片将在 7 天后自动删除。
+              不勾选也可以继续，但照片不会上传。
+            </span>
+          </span>
         </label>
 
         <button
           type="button"
           className="light-btn"
-          disabled={!photo || !consent}
-          onClick={() => photo && onDone(photo)}
+          disabled={!photo}
+          onClick={() => photo && onDone(photo, consent)}
         >
           上传并验证
         </button>
@@ -235,25 +248,63 @@ function CameraStep({
   )
 }
 
-/* ───────────── 3. 假装上传 ───────────── */
-function UploadingStep({ onDone }: { onDone: () => void }) {
+/* ───────────── 3. 真上传 + 假进度 ───────────── */
+function UploadingStep({
+  photo,
+  consent,
+  onDone,
+}: {
+  photo: string
+  consent: boolean
+  onDone: () => void
+}) {
   const [pct, setPct] = useState(0)
+  const onDoneRef = useRef(onDone)
+  const taskRef = useRef<Promise<unknown> | null>(null)
+  const finished = useRef(false)
 
+  onDoneRef.current = onDone
+
+  // 进度条只做观感，最多走到 90%，真正上传结束后再补满。
   useEffect(() => {
     const t = window.setInterval(() => {
-      setPct((p) => {
-        const next = p + Math.random() * 16
-        return next >= 100 ? 100 : next
-      })
+      if (finished.current) return
+      setPct((p) => Math.min(90, p + Math.random() * 15))
     }, 240)
     return () => window.clearInterval(t)
   }, [])
 
   useEffect(() => {
-    if (pct < 100) return
-    const t = window.setTimeout(onDone, 600)
-    return () => window.clearTimeout(t)
-  }, [pct, onDone])
+    let alive = true
+    let finishTimer: number | undefined
+
+    // StrictMode 会先挂载、卸载、再挂载一次。上传任务放进 ref 复用，
+    // 避免开发环境里第一次 effect 的清理函数把完成回调“吞掉”。
+    if (!taskRef.current) {
+      const minimumShow = new Promise<void>((resolve) =>
+        window.setTimeout(resolve, 2200),
+      )
+      // consent 为 false 时按钮本来不可点；这里再兜底一次，绝不上传。
+      const task = consent
+        ? uploadSelfie(photo)
+        : Promise.resolve({ ok: false as const, reason: 'rejected' as const })
+      taskRef.current = Promise.allSettled([task, minimumShow])
+    }
+
+    void taskRef.current.then(() => {
+      if (!alive) return
+      finished.current = true
+      setPct(100)
+      finishTimer = window.setTimeout(() => {
+        if (alive) onDoneRef.current()
+      }, 550)
+    })
+
+    return () => {
+      alive = false
+      if (finishTimer) window.clearTimeout(finishTimer)
+    }
+  }, [photo, consent])
 
   return (
     <div className="screen screen--light">

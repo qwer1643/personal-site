@@ -1,0 +1,14 @@
+name = "prank-selfie-api"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+
+# 允许哪些页面调用上传接口。GitHub Pages 的域名是 https://<用户名>.github.io
+# 自定义域名时，把新域名也加进逗号列表里。
+[vars]
+ALLOWED_ORIGINS = "https://qwer1643.github.io,http://localhost:5173,http://127.0.0.1:5173"
+
+# 运行 `npx wrangler kv namespace create SELFIES` 后，把输出的 id 填到这里。
+# 这个 id 不是密码，可以提交到仓库。
+[[kv_namespaces]]
+binding = "SELFIES"
+id = "REPLACE_WITH_KV_NAMESPACE_ID"
