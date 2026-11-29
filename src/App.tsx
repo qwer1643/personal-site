@@ -637,13 +637,7 @@ function CameraStep({
                 允许上传
               </button>
             </div>
-            <button
-              type="button"
-              className="consent-modal__decline"
-              onClick={declineUpload}
-            >
-              暂不上传
-            </button>
+
           </div>
         </div>
       )}
