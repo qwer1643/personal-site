@@ -24,7 +24,7 @@ personal-site/
 ├─ public/
 │  ├─ mediapipe/             # 人脸模型 + WASM
 │  └─ sw.js                  # 缓存模型/WASM
-├─ worker/                   # 旧的 Cloudflare Worker（已不作为线上后端）
+├─ worker/                   # Cloudflare Worker（只负责每天 ping Supabase 保活）
 └─ .github/workflows/deploy.yml
 ```
 
@@ -58,6 +58,16 @@ https://supabase.com/dashboard/project/ojtsezyicdsvetfslcuo
 
 当前策略只允许匿名 **insert**，不允许匿名读取或删除。
 照片目前靠管理员手动清理，没有自动过期。
+
+## Supabase 保活
+
+免费项目 7 天不活动会被暂停。`worker` 里的 Cloudflare Worker 配了一个
+每天一次的 Cron Trigger，会访问 Supabase 的 auth / REST / storage 接口，
+让项目保持活跃。
+
+- Cron：`17 3 * * *`（UTC，每天一次）
+- 保活代码在 `worker/src/index.js` 的 `scheduled()` 和 `pingSupabase()`
+- 部署 Worker 时 `worker/scripts/deploy.mjs` 会自动设置这个 Cron
 
 ## 部署到 GitHub Pages
 

@@ -116,6 +116,14 @@ async function deploy() {
 
   console.log(`Worker 已部署：${result.id || WORKER_NAME}`)
 
+  // 每 2 天给 Supabase 发一次保活请求。
+  await cf(`/accounts/${accountId}/workers/scripts/${WORKER_NAME}/schedules`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify([{ cron: '17 3 * * *' }]),
+  })
+  console.log('Cron 已设置：每天一次')
+
   let subdomain = ''
   try {
     const info = await cf(`/accounts/${accountId}/workers/subdomain`)

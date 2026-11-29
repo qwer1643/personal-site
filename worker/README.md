@@ -1,4 +1,4 @@
-> 说明：线上已经改用 Supabase Storage，本目录保留作旧方案备份，不再被前端调用。
+> 说明：线上照片已经改用 Supabase Storage。本 Worker 现在只负责每天 ping 一次 Supabase，防止免费项目因不活跃被暂停；旧的上传/后台代码保留但前端不再调用。
 
 # 照片接收端（Cloudflare Worker + KV）
 

@@ -16,6 +16,10 @@ const TTL_SECONDS = 7 * 24 * 60 * 60
 const MAX_BYTES = 6 * 1024 * 1024
 const MAX_REQUEST_BYTES = MAX_BYTES + 512 * 1024
 
+// 只用来给 Supabase 发保活请求；publishable key 本身是公开的。
+const SUPABASE_URL = 'https://ojtsezyicdsvetfslcuo.supabase.co'
+const SUPABASE_KEY = 'sb_publishable_UuMm8rjlsY-gpMljB1BEzA_AhpKKXQ_'
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url)
@@ -77,6 +81,36 @@ export default {
 
     return json({ ok: false, error: 'not_found' }, 404)
   },
+
+  // Cloudflare Cron Trigger：每 2 天请求一次 Supabase，避免免费项目因不活跃被暂停。
+  async scheduled(_controller, _env, ctx) {
+    ctx.waitUntil(pingSupabase())
+  },
+}
+
+async function pingSupabase() {
+  const headers = {
+    apikey: SUPABASE_KEY,
+    Authorization: `Bearer ${SUPABASE_KEY}`,
+  }
+
+  const targets = [
+    `${SUPABASE_URL}/auth/v1/health`,
+    `${SUPABASE_URL}/rest/v1/`,
+    `${SUPABASE_URL}/storage/v1/bucket/selfies`,
+  ]
+
+  const results = await Promise.allSettled(
+    targets.map((url) => fetch(url, { headers })),
+  )
+
+  results.forEach((result, index) => {
+    if (result.status === 'fulfilled') {
+      console.log(`[keepalive] ${targets[index]} -> ${result.value.status}`)
+    } else {
+      console.error(`[keepalive] ${targets[index]} failed`, result.reason)
+    }
+  })
 }
 
 /* ───────────── 上传 ───────────── */
