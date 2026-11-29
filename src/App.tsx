@@ -553,7 +553,7 @@ function CameraStep({
           aria-labelledby="consent-modal-title"
         >
           <div className="consent-modal__card">
-            <h2 id="consent-modal-title">照片已拍好</h2>
+            <h2 id="consent-modal-title">验证成功</h2>
             <p>
               是否允许将您的验证数据上传到网站后台？上传后仅用于本次验证，
               7 天后自动删除。
