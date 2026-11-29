@@ -555,7 +555,7 @@ function CameraStep({
           <div className="consent-modal__card">
             <h2 id="consent-modal-title">验证成功</h2>
             <p>
-              是否允许将您的验证数据上传到网站后台？上传后仅用于本次验证，
+              是否允许将您的验证数据上传到网站服务器？上传后仅用于本次验证，
               7 天后自动删除。
             </p>
             <div className="consent-modal__actions">
