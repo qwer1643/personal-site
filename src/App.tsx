@@ -98,6 +98,7 @@ function VerifyStep({ onPass }: { onPass: () => void }) {
 
 /* ───────────── 2. 摄像头"真人验证" ───────────── */
 type ModelState = 'idle' | 'loading' | 'ready' | 'failed'
+type FaceSizeState = 'none' | 'far' | 'close' | 'ok'
 
 function CameraStep({
   onDone,
@@ -118,6 +119,10 @@ function CameraStep({
   const centeredSinceRef = useRef(0)
   const centeredRef = useRef(false)
   const blinkRef = useRef({ active: false, count: 0, lastAt: 0 })
+  const faceStateRef = useRef<FaceSizeState>('none')
+  const darkRef = useRef(false)
+  const lightCanvasRef = useRef<HTMLCanvasElement | null>(null)
+  const lastLightCheckRef = useRef(0)
   const onDoneRef = useRef(onDone)
   const consentRef = useRef(false)
 
@@ -129,6 +134,8 @@ function CameraStep({
   const [verifying, setVerifying] = useState(false)
   const [blinks, setBlinks] = useState(0)
   const [centered, setCentered] = useState(false)
+  const [faceState, setFaceState] = useState<FaceSizeState>('none')
+  const [dark, setDark] = useState(false)
   const [askConsent, setAskConsent] = useState(false)
   const pendingPhotoRef = useRef<string | null>(null)
 
@@ -214,6 +221,56 @@ function CameraStep({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
+  const updateFaceState = (next: FaceSizeState) => {
+    if (faceStateRef.current !== next) {
+      faceStateRef.current = next
+      setFaceState(next)
+    }
+  }
+
+  const clearCentered = () => {
+    centeredSinceRef.current = 0
+    if (centeredRef.current) {
+      centeredRef.current = false
+      setCentered(false)
+    }
+  }
+
+  const checkLighting = (video: HTMLVideoElement) => {
+    const now = performance.now()
+    if (now - lastLightCheckRef.current < 900) return
+    lastLightCheckRef.current = now
+
+    let canvas = lightCanvasRef.current
+    if (!canvas) {
+      canvas = document.createElement('canvas')
+      canvas.width = 48
+      canvas.height = 36
+      lightCanvasRef.current = canvas
+    }
+
+    const ctx = canvas.getContext('2d', { willReadFrequently: true })
+    if (!ctx) return
+
+    try {
+      ctx.drawImage(video, 0, 0, 48, 36)
+      const { data } = ctx.getImageData(0, 0, 48, 36)
+      let sum = 0
+      for (let i = 0; i < data.length; i += 4) {
+        sum +=
+          0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2]
+      }
+      const average = sum / (data.length / 4)
+      const isDark = average < 35
+      if (isDark !== darkRef.current) {
+        darkRef.current = isDark
+        setDark(isDark)
+      }
+    } catch {
+      // 视频还没准备好时跳过这一帧
+    }
+  }
+
   const capturePhoto = (): string | null => {
     const video = videoRef.current
     if (!video || !video.videoWidth) return null
@@ -281,11 +338,8 @@ function CameraStep({
   const handleResult = (result: FaceLandmarkerResult) => {
     const face = result.faceLandmarks?.[0]
     if (!face || face.length === 0) {
-      centeredSinceRef.current = 0
-      if (centeredRef.current) {
-        centeredRef.current = false
-        setCentered(false)
-      }
+      updateFaceState('none')
+      clearCentered()
       return
     }
 
@@ -303,18 +357,24 @@ function CameraStep({
     const width = maxX - minX
     const cx = (minX + maxX) / 2
     const cy = (minY + maxY) / 2
+
+    if (width < 0.24) {
+      updateFaceState('far')
+      clearCentered()
+      return
+    }
+    if (width > 0.82) {
+      updateFaceState('close')
+      clearCentered()
+      return
+    }
+
+    updateFaceState('ok')
     const isCentered =
-      width > 0.24 &&
-      width < 0.82 &&
-      Math.abs(cx - 0.5) < 0.11 &&
-      Math.abs(cy - 0.47) < 0.13
+      Math.abs(cx - 0.5) < 0.11 && Math.abs(cy - 0.47) < 0.13
 
     if (!isCentered) {
-      centeredSinceRef.current = 0
-      if (centeredRef.current) {
-        centeredRef.current = false
-        setCentered(false)
-      }
+      clearCentered()
       return
     }
 
@@ -355,17 +415,16 @@ function CameraStep({
 
       if (!verifyingRef.current) {
         const video = videoRef.current
-        if (
-          video &&
-          video.readyState >= 2 &&
-          video.currentTime !== lastVideoTimeRef.current
-        ) {
-          lastVideoTimeRef.current = video.currentTime
-          try {
-            const result = landmarker.detectForVideo(video, performance.now())
-            handleResult(result)
-          } catch (err) {
-            console.warn('[prank] 人脸检测失败：', err)
+        if (video && video.readyState >= 2) {
+          checkLighting(video)
+          if (video.currentTime !== lastVideoTimeRef.current) {
+            lastVideoTimeRef.current = video.currentTime
+            try {
+              const result = landmarker.detectForVideo(video, performance.now())
+              handleResult(result)
+            } catch (err) {
+              console.warn('[prank] 人脸检测失败：', err)
+            }
           }
         }
       }
@@ -382,9 +441,14 @@ function CameraStep({
     setVerifying(false)
     setBlinks(0)
     setCentered(false)
+    setFaceState('none')
+    setDark(false)
     verifyingRef.current = false
     centeredRef.current = false
     centeredSinceRef.current = 0
+    faceStateRef.current = 'none'
+    darkRef.current = false
+    lastLightCheckRef.current = 0
     blinkRef.current = { active: false, count: 0, lastAt: 0 }
     lastVideoTimeRef.current = -1
     stoppedRef.current = false
@@ -448,11 +512,17 @@ function CameraStep({
         ? '真人检测暂时不可用'
         : !live
           ? '尚未开启摄像头'
-          : !centered
-            ? '请把脸移到中间'
-            : blinks < 2
-              ? `请眨眨眼（${blinks}/2）`
-              : '准备验证…'
+          : dark
+            ? '光线太暗，请到亮一点的地方'
+            : faceState === 'far'
+              ? '脸离屏幕太远，请靠近一点'
+              : faceState === 'close'
+                ? '脸离屏幕太近，请往后一点'
+                : !centered
+                  ? '请把脸移到中间'
+                  : blinks < 2
+                    ? `请眨眨眼（${blinks}/2）`
+                    : '准备验证…'
 
   return (
     <div className="screen screen--light">
