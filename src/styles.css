@@ -602,3 +602,15 @@ button {
   flex: 1;
   margin-top: 0;
 }
+
+.consent-modal__decline {
+  display: block;
+  margin: 12px auto 0;
+  padding: 4px;
+  border: 0;
+  background: none;
+  color: #8b9099;
+  font-size: 12.5px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
