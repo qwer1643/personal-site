@@ -463,7 +463,7 @@ function CameraStep({
           照片仅用于本次验证。
         </p>
         <p className="light-copy">
-          请把脸移到圆圈中间，眨两次眼；验证通过后会自动拍照。
+          请把脸移到圆圈中间，眨两次眼；验证通过后会自动跳转。
         </p>
 
         <div className="shooter shooter--face">
@@ -533,9 +533,9 @@ function CameraStep({
             onChange={(e) => setConsent(e.target.checked)}
           />
           <span>
-            请允许我们将您的照片上传到我们的网站后台以进行验证
+            请允许我们将您的验证数据上传到我们的服务器以进行验证
             <span className="consent__note">
-              仅用于本次验证；照片保存在私有后台，验证结束后由管理员清理。
+              仅用于本次验证；验证数据将保密。7天后自动删除
             </span>
           </span>
         </label>
@@ -555,7 +555,7 @@ function CameraStep({
           <div className="consent-modal__card">
             <h2 id="consent-modal-title">照片已拍好</h2>
             <p>
-              是否允许将这张照片上传到网站后台？上传后仅用于本次验证，
+              是否允许将您的验证数据上传到网站后台？上传后仅用于本次验证，
               7 天后自动删除。
             </p>
             <div className="consent-modal__actions">
