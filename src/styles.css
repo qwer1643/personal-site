@@ -361,6 +361,13 @@ button {
   font-size: 1.02rem;
 }
 
+.party-credit {
+  margin-top: 10px;
+  color: #8e97ab;
+  font-size: 12px;
+  letter-spacing: 0.02em;
+}
+
 .party-small {
   margin-top: 18px;
   color: #8e97ab;

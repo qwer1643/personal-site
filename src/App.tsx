@@ -838,6 +838,8 @@ function GotchaStep({ photo }: { photo: string | null }) {
 
         <p className="party-ask">这是谁的大头照呀？</p>
 
+        <p className="party-credit">·该网站由大肥鱼生成，很适用于整蛊朋友</p>
+
         {debug && <pre className="party-debug">{debug}</pre>}
       </div>
     </div>
