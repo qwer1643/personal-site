@@ -805,6 +805,43 @@ function UploadingStep({
 /* ───────────── 4. 翻脸 ───────────── */
 function GotchaStep({ photo }: { photo: string | null }) {
   const [debug, setDebug] = useState<string | null>(null)
+  const [shareTip, setShareTip] = useState<string | null>(null)
+
+  const shareSite = async () => {
+    const url = location.href
+
+    if (typeof navigator.share === 'function') {
+      try {
+        await navigator.share({
+          title: '人机验证',
+          text: '来验证一下你是不是真人',
+          url,
+        })
+      } catch {
+        // 用户取消分享，忽略
+      }
+      return
+    }
+
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(url)
+      } else {
+        const ta = document.createElement('textarea')
+        ta.value = url
+        ta.style.position = 'fixed'
+        ta.style.opacity = '0'
+        document.body.appendChild(ta)
+        ta.select()
+        document.execCommand('copy')
+        ta.remove()
+      }
+      setShareTip('链接已复制，去粘贴给朋友吧')
+    } catch {
+      setShareTip('复制失败，请手动复制地址栏里的链接')
+    }
+    window.setTimeout(() => setShareTip(null), 2600)
+  }
 
   useEffect(() => {
     if (!new URLSearchParams(location.search).has('debug')) return
@@ -839,6 +876,11 @@ function GotchaStep({ photo }: { photo: string | null }) {
         <p className="party-ask">这是谁的大头照呀？</p>
 
         <p className="party-credit">·该网站由大肥鱼生成，很适用于整蛊朋友</p>
+
+        <button type="button" className="party-send" onClick={shareSite}>
+          分享网站
+        </button>
+        {shareTip && <p className="party-credit">{shareTip}</p>}
 
         {debug && <pre className="party-debug">{debug}</pre>}
       </div>
