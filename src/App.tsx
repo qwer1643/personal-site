@@ -778,11 +778,6 @@ function UploadingStep({
     <div className="verify-page">
       <div className="verify-page__inner">
         <div className="verify-domain">
-          <svg className="verify-pawn" viewBox="0 0 24 32" aria-hidden="true">
-            <circle cx="12" cy="6" r="4.6" fill="currentColor" />
-            <path d="M9.2 11h5.6l1.4 9H7.8z" fill="currentColor" />
-            <path d="M7 21h10l2 6H5z" fill="currentColor" />
-          </svg>
           <span>{host}</span>
         </div>
 

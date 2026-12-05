@@ -638,7 +638,6 @@ button {
 .verify-domain {
   display: flex;
   align-items: center;
-  gap: 14px;
   font-size: clamp(28px, 5.4vw, 38px);
   font-weight: 800;
   letter-spacing: -0.03em;
@@ -646,12 +645,6 @@ button {
   word-break: break-all;
 }
 
-.verify-pawn {
-  flex: 0 0 auto;
-  width: clamp(32px, 5vw, 42px);
-  height: auto;
-  color: #4caf50;
-}
 
 .verify-title {
   margin-top: 26px;
