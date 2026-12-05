@@ -83,6 +83,7 @@ https://supabase.com/dashboard/project/ojtsezyicdsvetfslcuo
 - 模型和 WASM 文件放在 `public/mediapipe/`；进入拍照页就开始预加载；
 - WASM 提供 gzip 版本（14MB → 4MB），由 `public/sw.js` 解压并写入 CacheStorage；
 - 模型和 WASM 会被 Service Worker 长期缓存，第二次打开基本是秒开；
+- GPU 初始化超过 5 秒会自动改用 CPU，模型精度不变；
 - 人脸进入圆圈、连续眨两次眼后，立即拍照，彩色圈只是验证动画；
 - 如果模型加载失败，会退回到“拍照并继续”的手动按钮；
 - 只有用户勾选同意后，照片才会真正上传。

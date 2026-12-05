@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FaceLandmarker, FaceLandmarkerResult } from '@mediapipe/tasks-vision'
 import { uploadSelfie } from './lib/upload'
+import { preloadFaceAssets } from './lib/faceAssets'
 
 type Step = 'verify' | 'camera' | 'uploading' | 'gotcha'
 
@@ -10,6 +11,10 @@ export default function App() {
   // 勾选同意后，上传发生在 uploading 步骤；服务端会保存 7 天。
   const [photo, setPhoto] = useState<string | null>(null)
   const [consent, setConsent] = useState(false)
+
+  useEffect(() => {
+    preloadFaceAssets()
+  }, [])
 
   if (step === 'verify') return <VerifyStep onPass={() => setStep('camera')} />
 
@@ -193,9 +198,24 @@ function CameraStep({
         minTrackingConfidence: 0.5,
       })
 
+    // 有些设备 GPU 初始化会卡很久；超过 5 秒就直接用 CPU，模型精度不变。
+    let gpuWon = false
+    const gpuPromise = create('GPU')
     try {
-      return await create('GPU')
+      const landmarker = await Promise.race([
+        gpuPromise,
+        new Promise<never>((_, reject) =>
+          window.setTimeout(() => reject(new Error('GPU init timeout')), 5000),
+        ),
+      ])
+      gpuWon = true
+      return landmarker
     } catch {
+      gpuPromise
+        .then((landmarker) => {
+          if (!gpuWon) landmarker.close()
+        })
+        .catch(() => {})
       return await create('CPU')
     }
   }
