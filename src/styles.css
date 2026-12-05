@@ -539,8 +539,15 @@ button {
   font-size: 13px;
   line-height: 1.4;
   text-align: center;
-  white-space: nowrap;
+  white-space: normal;
   backdrop-filter: blur(6px);
+}
+
+.face-status__hint {
+  display: block;
+  margin-top: 3px;
+  color: #ffd37a;
+  font-size: 12px;
 }
 
 .party-debug {

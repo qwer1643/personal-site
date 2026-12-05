@@ -121,6 +121,8 @@ function CameraStep({
   const blinkRef = useRef({ active: false, count: 0, lastAt: 0 })
   const capturedPhotoRef = useRef<string | null>(null)
   const waitingForOpenRef = useRef(false)
+  const openFrameCountRef = useRef(0)
+  const snapshotCanvasRef = useRef<HTMLCanvasElement | null>(null)
   const faceStateRef = useRef<FaceSizeState>('none')
   const darkRef = useRef(false)
   const lightCanvasRef = useRef<HTMLCanvasElement | null>(null)
@@ -232,10 +234,34 @@ function CameraStep({
 
   const clearCentered = () => {
     centeredSinceRef.current = 0
+    openFrameCountRef.current = 0
     if (centeredRef.current) {
       centeredRef.current = false
       setCentered(false)
     }
+  }
+
+  const drawSnapshot = (video: HTMLVideoElement): HTMLCanvasElement | null => {
+    let canvas = snapshotCanvasRef.current
+    if (!canvas) {
+      canvas = document.createElement('canvas')
+      snapshotCanvasRef.current = canvas
+    }
+    if (
+      canvas.width !== video.videoWidth ||
+      canvas.height !== video.videoHeight
+    ) {
+      canvas.width = video.videoWidth
+      canvas.height = video.videoHeight
+    }
+    const ctx = canvas.getContext('2d')
+    if (!ctx) return null
+    ctx.save()
+    ctx.translate(canvas.width, 0)
+    ctx.scale(-1, 1)
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height)
+    ctx.restore()
+    return canvas
   }
 
   const checkLighting = (video: HTMLVideoElement) => {
@@ -388,9 +414,18 @@ function CameraStep({
       (score('eyeBlinkLeft') + score('eyeBlinkRight')) / 2
 
     if (verifyingRef.current) {
-      const eyesOpen = blinkScore < 0.2
-      if (eyesOpen && isCentered && !capturedPhotoRef.current) {
-        const dataUrl = capturePhoto()
+      const eyesOpen =
+        Math.max(score('eyeBlinkLeft'), score('eyeBlinkRight')) < 0.25
+      openFrameCountRef.current = eyesOpen && isCentered
+        ? openFrameCountRef.current + 1
+        : 0
+
+      // 连续 3 帧都确认睁眼，才从“检测前抓下的那一帧”生成照片，
+      // 避免模型出结果时视频已经又眨了一下。
+      if (openFrameCountRef.current >= 3 && !capturedPhotoRef.current) {
+        const dataUrl =
+          snapshotCanvasRef.current?.toDataURL('image/jpeg', 0.88) ??
+          capturePhoto()
         if (dataUrl) {
           capturedPhotoRef.current = dataUrl
           if (waitingForOpenRef.current) requestFinish(dataUrl)
@@ -426,6 +461,7 @@ function CameraStep({
         if (!verifyingRef.current) checkLighting(video)
         if (video.currentTime !== lastVideoTimeRef.current) {
           lastVideoTimeRef.current = video.currentTime
+          if (verifyingRef.current) drawSnapshot(video)
           try {
             const result = landmarker.detectForVideo(video, performance.now())
             handleResult(result)
@@ -451,6 +487,7 @@ function CameraStep({
     setDark(false)
     capturedPhotoRef.current = null
     waitingForOpenRef.current = false
+    openFrameCountRef.current = 0
     verifyingRef.current = false
     centeredRef.current = false
     centeredSinceRef.current = 0
@@ -569,7 +606,14 @@ function CameraStep({
                   }`}
                 />
               </div>
-              <div className="face-status">{statusText}</div>
+              <div className="face-status">
+                {statusText}
+                {verifying && (
+                  <span className="face-status__hint">
+                    在验证时请保持睁眼状态
+                  </span>
+                )}
+              </div>
             </>
           )}
         </div>
