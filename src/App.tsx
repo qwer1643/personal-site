@@ -119,6 +119,8 @@ function CameraStep({
   const centeredSinceRef = useRef(0)
   const centeredRef = useRef(false)
   const blinkRef = useRef({ active: false, count: 0, lastAt: 0 })
+  const capturedPhotoRef = useRef<string | null>(null)
+  const waitingForOpenRef = useRef(false)
   const faceStateRef = useRef<FaceSizeState>('none')
   const darkRef = useRef(false)
   const lightCanvasRef = useRef<HTMLCanvasElement | null>(null)
@@ -311,28 +313,22 @@ function CameraStep({
     if (pendingPhotoRef.current) finish(pendingPhotoRef.current)
   }
 
-  const declineUpload = () => {
-    setAskConsent(false)
-    if (pendingPhotoRef.current) finish(pendingPhotoRef.current)
-  }
-
   const startVerify = () => {
     if (verifyingRef.current) return
     verifyingRef.current = true
     setVerifying(true)
+    capturedPhotoRef.current = null
+    waitingForOpenRef.current = false
 
-    // 检测通过的这一刻立刻拍照，彩色圈只是“验证中”的视觉动画。
-    const dataUrl = capturePhoto()
-    if (!dataUrl) {
-      verifyingRef.current = false
-      setVerifying(false)
-      setError('拍照失败，请重试。')
-      return
-    }
-
+    // 彩色圈持续 5 秒；在圈内等到“眼睛睁开”的帧再真正拍照，
+    // 避免拍到刚眨完眼、眼睛还闭着的画面。
     verifyTimerRef.current = window.setTimeout(() => {
-      requestFinish(dataUrl)
-    }, 1400)
+      if (capturedPhotoRef.current) {
+        requestFinish(capturedPhotoRef.current)
+      } else {
+        waitingForOpenRef.current = true
+      }
+    }, 5000)
   }
 
   const handleResult = (result: FaceLandmarkerResult) => {
@@ -390,8 +386,20 @@ function CameraStep({
       shapes.find((item) => item.categoryName === name)?.score ?? 0
     const blinkScore =
       (score('eyeBlinkLeft') + score('eyeBlinkRight')) / 2
-    const blinking = blinkScore > 0.5
 
+    if (verifyingRef.current) {
+      const eyesOpen = blinkScore < 0.2
+      if (eyesOpen && isCentered && !capturedPhotoRef.current) {
+        const dataUrl = capturePhoto()
+        if (dataUrl) {
+          capturedPhotoRef.current = dataUrl
+          if (waitingForOpenRef.current) requestFinish(dataUrl)
+        }
+      }
+      return
+    }
+
+    const blinking = blinkScore > 0.5
     const blink = blinkRef.current
     if (blinking && !blink.active && now - blink.lastAt > 260) {
       blink.count += 1
@@ -413,18 +421,16 @@ function CameraStep({
     const tick = () => {
       if (stoppedRef.current) return
 
-      if (!verifyingRef.current) {
-        const video = videoRef.current
-        if (video && video.readyState >= 2) {
-          checkLighting(video)
-          if (video.currentTime !== lastVideoTimeRef.current) {
-            lastVideoTimeRef.current = video.currentTime
-            try {
-              const result = landmarker.detectForVideo(video, performance.now())
-              handleResult(result)
-            } catch (err) {
-              console.warn('[prank] 人脸检测失败：', err)
-            }
+      const video = videoRef.current
+      if (video && video.readyState >= 2) {
+        if (!verifyingRef.current) checkLighting(video)
+        if (video.currentTime !== lastVideoTimeRef.current) {
+          lastVideoTimeRef.current = video.currentTime
+          try {
+            const result = landmarker.detectForVideo(video, performance.now())
+            handleResult(result)
+          } catch (err) {
+            console.warn('[prank] 人脸检测失败：', err)
           }
         }
       }
@@ -443,6 +449,8 @@ function CameraStep({
     setCentered(false)
     setFaceState('none')
     setDark(false)
+    capturedPhotoRef.current = null
+    waitingForOpenRef.current = false
     verifyingRef.current = false
     centeredRef.current = false
     centeredSinceRef.current = 0
