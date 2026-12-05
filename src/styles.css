@@ -621,3 +621,87 @@ button {
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+
+/* ============ 验证成功等待页 ============ */
+.verify-page {
+  min-height: 100dvh;
+  background: #fff;
+  color: #111;
+  padding: clamp(56px, 16vh, 150px) 24px 40px;
+}
+
+.verify-page__inner {
+  max-width: 640px;
+  margin: 0 auto;
+}
+
+.verify-domain {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-size: clamp(28px, 5.4vw, 38px);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.2;
+  word-break: break-all;
+}
+
+.verify-pawn {
+  flex: 0 0 auto;
+  width: clamp(32px, 5vw, 42px);
+  height: auto;
+  color: #4caf50;
+}
+
+.verify-title {
+  margin-top: 26px;
+  font-size: clamp(20px, 3.2vw, 26px);
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.verify-copy {
+  margin-top: 10px;
+  color: #333;
+  font-size: 15.5px;
+  line-height: 1.7;
+}
+
+.verify-success {
+  margin-top: 34px;
+  font-size: clamp(18px, 2.6vw, 22px);
+  font-weight: 500;
+  line-height: 1.5;
+}
+
+.loading-dots {
+  display: inline-flex;
+  margin-left: 1px;
+}
+
+.loading-dots span {
+  opacity: 0;
+  animation: loading-dot 1.2s infinite;
+}
+
+.loading-dots span:nth-child(2) {
+  animation-delay: 0.2s;
+}
+
+.loading-dots span:nth-child(3) {
+  animation-delay: 0.4s;
+}
+
+@keyframes loading-dot {
+  0%,
+  20% {
+    opacity: 0;
+  }
+  40%,
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}

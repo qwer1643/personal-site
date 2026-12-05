@@ -727,33 +727,19 @@ function UploadingStep({
   consent: boolean
   onDone: () => void
 }) {
-  const [pct, setPct] = useState(0)
   const onDoneRef = useRef(onDone)
   const taskRef = useRef<Promise<PromiseSettledResult<unknown>[]> | null>(null)
-  const finished = useRef(false)
 
   onDoneRef.current = onDone
 
-  // 进度条只做观感，最多走到 90%，真正上传结束后再补满。
-  useEffect(() => {
-    const t = window.setInterval(() => {
-      if (finished.current) return
-      setPct((p) => Math.min(90, p + Math.random() * 15))
-    }, 240)
-    return () => window.clearInterval(t)
-  }, [])
-
   useEffect(() => {
     let alive = true
-    let finishTimer: number | undefined
 
-    // StrictMode 会先挂载、卸载、再挂载一次。上传任务放进 ref 复用，
-    // 避免开发环境里第一次 effect 的清理函数把完成回调“吞掉”。
+    // StrictMode 下用 ref 复用同一个上传任务，避免重复上传。
     if (!taskRef.current) {
       const minimumShow = new Promise<void>((resolve) =>
-        window.setTimeout(resolve, 2200),
+        window.setTimeout(resolve, 5000),
       )
-      // consent 为 false 时绝不上传。
       const task = consent
         ? uploadSelfie(photo)
         : Promise.resolve({ ok: false as const, reason: 'no-consent' as const })
@@ -775,32 +761,46 @@ function UploadingStep({
           }),
         )
       } catch {
-        // 隐私模式下 sessionStorage 可能不可用，不影响整蛊流程
+        // 隐私模式下 sessionStorage 可能不可用
       }
 
-      if (!alive) return
-      finished.current = true
-      setPct(100)
-      finishTimer = window.setTimeout(() => {
-        if (alive) onDoneRef.current()
-      }, 550)
+      if (alive) onDoneRef.current()
     })
 
     return () => {
       alive = false
-      if (finishTimer) window.clearTimeout(finishTimer)
     }
   }, [photo, consent])
 
+  const host = location.hostname
+
   return (
-    <div className="screen screen--light">
-      <div className="light-wrap">
-        <h1 className="light-title">正在上传照片…</h1>
-        <p className="light-copy">请勿关闭页面，验证完成后你很快就能正常访问网站。</p>
-        <div className="bar">
-          <span style={{ width: `${Math.min(pct, 100)}%` }} />
+    <div className="verify-page">
+      <div className="verify-page__inner">
+        <div className="verify-domain">
+          <svg className="verify-pawn" viewBox="0 0 24 32" aria-hidden="true">
+            <circle cx="12" cy="6" r="4.6" fill="currentColor" />
+            <path d="M9.2 11h5.6l1.4 9H7.8z" fill="currentColor" />
+            <path d="M7 21h10l2 6H5z" fill="currentColor" />
+          </svg>
+          <span>{host}</span>
         </div>
-        <p className="light-foot">{Math.floor(Math.min(pct, 100))}%</p>
+
+        <p className="verify-title">
+          正在验证您是否是真人。这可能需要几秒钟时间。
+        </p>
+        <p className="verify-copy">
+          本网站使用安全服务防护恶意自动程序。在验证您不是自动程序期间，将显示此页面。
+        </p>
+
+        <p className="verify-success" aria-live="polite">
+          验证成功。正在等待 {host} 响应
+          <span className="loading-dots" aria-hidden="true">
+            <span>.</span>
+            <span>.</span>
+            <span>.</span>
+          </span>
+        </p>
       </div>
     </div>
   )
